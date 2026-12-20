@@ -74,7 +74,7 @@ function loadAdSenseScript() {
 function injectAdSlot(el) {
   if (!el || el.dataset.adInjected) return;
   loadAdSenseScript();
-  el.innerHTML = `<ins class="adsbygoogle" style="display:block" data-ad-client="${ADSENSE_CLIENT}" data-ad-slot="AUTO" data-ad-format="auto" data-full-width-responsive="true"></ins>`;
+  el.innerHTML = `<ins class="adsbygoogle" style="display:block" data-ad-client="${ADSENSE_CLIENT}" data-ad-slot="${el.dataset.adSlot || ''}" data-ad-format="auto" data-full-width-responsive="true"></ins>`;
   el.style.display = '';
   el.removeAttribute('aria-hidden');
   el.dataset.adInjected = '1';
