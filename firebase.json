@@ -43,16 +43,42 @@
       {
         "source": "/blog",
         "destination": "/blog.html"
-      },
-      {
-        "source": "**",
-        "destination": "/index.html"
       }
     ],
     "redirects": [
       {
         "source": "/article.html",
         "destination": "/blog",
+        "type": 301
+      },
+      {
+        "source": "/blog/from-flutter-to-kotlin-my-journey",
+        "destination": "/blog/from-flutter-to-kotlin-android",
+        "type": 301
+      },
+      {
+        "source": "/blog/my-journey-from-flutter-to-kotlin",
+        "destination": "/blog/from-flutter-to-kotlin-android",
+        "type": 301
+      },
+      {
+        "source": "/blog/kotlin-for-flutter-developers",
+        "destination": "/blog/kotlin-for-flutter-developers-key-differences",
+        "type": 301
+      },
+      {
+        "source": "/blog/why-kotlin-became-core-android-development",
+        "destination": "/blog/why-kotlin-became-core-choice-android-development",
+        "type": 301
+      },
+      {
+        "source": "/blog/why-kotlin-is-the-future-of-android",
+        "destination": "/blog/why-kotlin-became-core-choice-android-development",
+        "type": 301
+      },
+      {
+        "source": "/blog/why-kotlin-android",
+        "destination": "/blog/why-kotlin-became-core-choice-android-development",
         "type": 301
       }
     ]

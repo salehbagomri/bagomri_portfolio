@@ -26,9 +26,10 @@ const STATIC_PAGES = [
 
 /** Format a Firestore Timestamp or Date to ISO date string (YYYY-MM-DD) */
 function toISODate(value) {
-  if (!value) return new Date().toISOString().split('T')[0];
+  const fallback = new Date().toISOString().split('T')[0];
+  if (!value) return fallback;
   const date = value instanceof Timestamp ? value.toDate() : new Date(value);
-  return date.toISOString().split('T')[0];
+  return isNaN(date.getTime()) ? fallback : date.toISOString().split('T')[0];
 }
 
 /** Escape special characters for XML */
@@ -78,10 +79,20 @@ exports.sitemap = onRequest(
         .get();
 
       let articleCount = 0;
+      const seen = new Set();
       snap.forEach(doc => {
         const data = doc.data();
-        const slug = data.slug;
-        if (!slug) return; // skip articles without slug
+        const slug = typeof data.slug === 'string' ? data.slug.trim() : '';
+        // Only list articles that really exist with a title and
+        // substantial content - never empty or half-created docs.
+        const hasTitle = !!(data.titleAr || data.titleEn);
+        const contentLength = Math.max(
+          (data.contentAr || '').trim().length,
+          (data.contentEn || '').trim().length
+        );
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(slug) || !hasTitle || contentLength < 200) return;
+        if (seen.has(slug.toLowerCase())) return;
+        seen.add(slug.toLowerCase());
 
         const lastmod = toISODate(data.updatedAt || data.publishedAt);
 

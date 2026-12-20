@@ -48,11 +48,15 @@ function urlEntry({ loc, lastmod, changefreq, priority }) {
 }
 
 function toISODate(value) {
-  if (!value) return new Date().toISOString().split('T')[0];
+  const fallback = new Date().toISOString().split('T')[0];
+  if (!value) return fallback;
   // Firestore REST API returns timestamps as { seconds, nanos } or ISO string
-  if (value.seconds) return new Date(value.seconds * 1000).toISOString().split('T')[0];
-  return new Date(value).toISOString().split('T')[0];
+  const date = value.seconds ? new Date(value.seconds * 1000) : new Date(value);
+  return isNaN(date.getTime()) ? fallback : date.toISOString().split('T')[0];
 }
+
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/i;
+const MIN_CONTENT_CHARS = 200;
 
 /** Fetch all published articles via Firestore REST API */
 function fetchPublishedArticles() {
@@ -72,6 +76,10 @@ function fetchPublishedArticles() {
         select: {
           fields: [
             { fieldPath: 'slug' },
+            { fieldPath: 'titleAr' },
+            { fieldPath: 'titleEn' },
+            { fieldPath: 'contentAr' },
+            { fieldPath: 'contentEn' },
             { fieldPath: 'publishedAt' },
             { fieldPath: 'updatedAt' },
           ],
@@ -93,15 +101,33 @@ function fetchPublishedArticles() {
       let data = '';
       res.on('data', chunk => { data += chunk; });
       res.on('end', () => {
+        if (res.statusCode !== 200) {
+          reject(new Error(`Firestore responded with HTTP ${res.statusCode}`));
+          return;
+        }
         try {
           const results = JSON.parse(data);
+          if (!Array.isArray(results)) {
+            reject(new Error('Unexpected Firestore response shape'));
+            return;
+          }
           const articles = [];
+          const seen = new Set();
 
           results.forEach(item => {
             if (!item.document) return; // skip empty results
             const fields = item.document.fields || {};
-            const slug = fields.slug?.stringValue;
-            if (!slug) return;
+            const slug = (fields.slug?.stringValue || '').trim();
+            // Only list articles that really exist with a title and
+            // substantial content - never empty or half-created docs.
+            const hasTitle = !!(fields.titleAr?.stringValue || fields.titleEn?.stringValue);
+            const contentLength = Math.max(
+              (fields.contentAr?.stringValue || '').trim().length,
+              (fields.contentEn?.stringValue || '').trim().length
+            );
+            if (!SLUG_PATTERN.test(slug) || !hasTitle || contentLength < MIN_CONTENT_CHARS) return;
+            if (seen.has(slug.toLowerCase())) return;
+            seen.add(slug.toLowerCase());
 
             const updatedAt   = fields.updatedAt?.timestampValue;
             const publishedAt = fields.publishedAt?.timestampValue;
@@ -117,6 +143,7 @@ function fetchPublishedArticles() {
       });
     });
 
+    req.setTimeout(15000, () => req.destroy(new Error('Firestore request timed out')));
     req.on('error', reject);
     req.write(body);
     req.end();
@@ -151,8 +178,14 @@ async function generateSitemap() {
     }
     console.log(`   ✅ Fetched ${articleCount} published article(s) from Firestore`);
   } catch (err) {
+    // Never overwrite an existing sitemap with a static-only one:
+    // a stale-but-complete sitemap beats silently dropping articles.
     console.warn(`   ⚠️  Could not fetch articles: ${err.message}`);
-    console.warn('   ℹ️  Sitemap will contain static pages only.');
+    if (fs.existsSync(OUTPUT_FILE)) {
+      console.warn('   ℹ️  Keeping the existing sitemap.xml unchanged.');
+      return;
+    }
+    console.warn('   ℹ️  No existing sitemap.xml - writing static pages only.');
   }
 
   // 3. Build XML

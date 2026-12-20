@@ -54,8 +54,8 @@
   <link rel="icon" type="image/svg+xml" href="/assets/images/logo.svg">
   <link rel="apple-touch-icon" href="/assets/images/logo.svg">
 
-  <!-- AdSense -->
-  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-5604419232354544" crossorigin="anonymous"></script>
+  <!-- AdSense script is loaded by blog.js only after a real article loads,
+       so ads never appear on not-found or empty screens. -->
 
   <!-- JSON-LD Structured Data (updated by JS after article loads) -->
   <script type="application/ld+json" id="articleStructuredData">{}</script>
@@ -127,15 +127,7 @@
       <div id="articleTOC" class="article-toc" style="display:none" role="navigation" aria-label="Table of Contents"></div>
 
       <!-- AdSense Top -->
-      <div class="adsense-slot adsense-top">
-        <ins class="adsbygoogle"
-             style="display:block"
-             data-ad-client="ca-pub-5604419232354544"
-             data-ad-slot="AUTO"
-             data-ad-format="auto"
-             data-full-width-responsive="true"></ins>
-        <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
-      </div>
+      <div class="adsense-slot adsense-top" data-ad-placeholder style="display:none" aria-hidden="true"></div>
 
       <!-- Article Content (filled by JS) -->
       <article id="articleContent" class="article-body" role="main">
@@ -155,15 +147,7 @@
       </article>
 
       <!-- AdSense Mid -->
-      <div class="adsense-slot adsense-mid">
-        <ins class="adsbygoogle"
-             style="display:block"
-             data-ad-client="ca-pub-5604419232354544"
-             data-ad-slot="AUTO"
-             data-ad-format="auto"
-             data-full-width-responsive="true"></ins>
-        <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
-      </div>
+      <div class="adsense-slot adsense-mid" data-ad-placeholder style="display:none" aria-hidden="true"></div>
 
       <!-- Author Box -->
       <div class="article-author-card" role="complementary" aria-label="About the author">
@@ -217,15 +201,7 @@
       </nav>
 
       <!-- AdSense Bottom -->
-      <div class="adsense-slot adsense-bottom">
-        <ins class="adsbygoogle"
-             style="display:block"
-             data-ad-client="ca-pub-5604419232354544"
-             data-ad-slot="AUTO"
-             data-ad-format="auto"
-             data-full-width-responsive="true"></ins>
-        <script>(adsbygoogle = window.adsbygoogle || []).push({});</script>
-      </div>
+      <div class="adsense-slot adsense-bottom" data-ad-placeholder style="display:none" aria-hidden="true"></div>
 
     </div>
   </main>
