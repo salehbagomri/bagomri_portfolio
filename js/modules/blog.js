@@ -19,6 +19,76 @@ const AUTHOR = {
   sameAs: ['https://github.com/salehbagomri', 'https://linkedin.com/in/salehbagomri'],
 };
 
+// ── Slug aliases ───────────────────────────────────────────
+// Old or mistyped slugs that were linked/indexed before the articles
+// were renamed in Firestore. They resolve to the current real slug.
+const SLUG_ALIASES = {
+  'from-flutter-to-kotlin-my-journey': 'from-flutter-to-kotlin-android',
+  'my-journey-from-flutter-to-kotlin': 'from-flutter-to-kotlin-android',
+  'kotlin-for-flutter-developers': 'kotlin-for-flutter-developers-key-differences',
+  'why-kotlin-became-core-android-development': 'why-kotlin-became-core-choice-android-development',
+  'why-kotlin-is-the-future-of-android': 'why-kotlin-became-core-choice-android-development',
+  'why-kotlin-android': 'why-kotlin-became-core-choice-android-development',
+};
+
+// ── Article validation ─────────────────────────────────────
+// An article is only listed/linked when it really exists with a title
+// and substantial content. This keeps empty or half-created Firestore
+// documents out of the blog, related lists, and article pages.
+const MIN_CONTENT_CHARS = 200;
+function isPublishableArticle(a) {
+  return !!(
+    a &&
+    typeof a.slug === 'string' &&
+    /^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(a.slug.trim()) &&
+    (a.titleAr || a.titleEn) &&
+    ((a.contentAr || '').trim().length >= MIN_CONTENT_CHARS ||
+     (a.contentEn || '').trim().length >= MIN_CONTENT_CHARS)
+  );
+}
+function dedupeArticles(list) {
+  const seen = new Set();
+  return (Array.isArray(list) ? list : []).filter(a => {
+    if (!isPublishableArticle(a)) return false;
+    const key = a.slug.trim().toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+// ── AdSense injection ──────────────────────────────────────
+// Ads are injected by JS only on screens with real publisher content
+// (a loaded article, or a blog list with articles). The static HTML
+// contains empty hidden placeholders only, so not-found, error, and
+// empty screens never show ad slots.
+const ADSENSE_CLIENT = 'ca-pub-5604419232354544';
+function loadAdSenseScript() {
+  if (document.querySelector('script[src*="adsbygoogle.js"]')) return;
+  const script = document.createElement('script');
+  script.async = true;
+  script.src = `https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${ADSENSE_CLIENT}`;
+  script.crossOrigin = 'anonymous';
+  document.head.appendChild(script);
+}
+function injectAdSlot(el) {
+  if (!el || el.dataset.adInjected) return;
+  loadAdSenseScript();
+  el.innerHTML = `<ins class="adsbygoogle" style="display:block" data-ad-client="${ADSENSE_CLIENT}" data-ad-slot="AUTO" data-ad-format="auto" data-full-width-responsive="true"></ins>`;
+  el.style.display = '';
+  el.removeAttribute('aria-hidden');
+  el.dataset.adInjected = '1';
+  try { (window.adsbygoogle = window.adsbygoogle || []).push({}); } catch (e) {}
+}
+function removeAdSlots() {
+  document.querySelectorAll('[data-ad-placeholder]').forEach(el => {
+    el.innerHTML = '';
+    el.style.display = 'none';
+    el.setAttribute('aria-hidden', 'true');
+    delete el.dataset.adInjected;
+  });
+}
+
 // ── HTML Sanitizer ─────────────────────────────────────────
 // Only allows safe elements for article content
 const ALLOWED_TAGS = new Set([
@@ -254,10 +324,13 @@ class BlogManager {
             docs.push(firebaseService._parseFirestoreDoc(item.document));
           }
         }
-        if (docs.length > 0) {
-          this.articles = docs;
+        const validDocs = dedupeArticles(docs);
+        if (validDocs.length > 0) {
+          this.articles = validDocs;
           try {
-            if (!category || category === 'all') {
+            // Only cache a full listing; caching a short "latest N"
+            // fetch would poison the cache with a partial list.
+            if ((!category || category === 'all') && limit >= 50) {
               localStorage.setItem('bagomri_cached_articles', JSON.stringify(this.articles));
             }
           } catch (e) {}
@@ -282,7 +355,7 @@ class BlogManager {
         if (limit) query = query.limit(limit);
 
         const snapshot = await query.get();
-        this.articles = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        this.articles = dedupeArticles(snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() })));
         return this.articles;
       }
     } catch (sdkErr) {
@@ -293,7 +366,7 @@ class BlogManager {
     if (!this.articles || this.articles.length === 0) {
       try {
         const cached = localStorage.getItem('bagomri_cached_articles');
-        if (cached) this.articles = JSON.parse(cached);
+        if (cached) this.articles = dedupeArticles(JSON.parse(cached));
       } catch (e) {}
     }
     return this.articles || [];
@@ -313,7 +386,8 @@ class BlogManager {
 
   // ── Fetch latest N articles ────────────────────────────
   async fetchLatest(n = 3) {
-    return this.fetchArticles({ limit: n });
+    const all = await this.fetchArticles({ limit: Math.max(n * 3, 10) });
+    return all.slice(0, n);
   }
 
   // ── Date parsing & formatting ─────────────────────────
@@ -443,7 +517,10 @@ class BlogManager {
     const container = document.getElementById(containerId);
     if (!container) return;
 
-    if (!articles || articles.length === 0) {
+    articles = dedupeArticles(articles);
+
+    if (articles.length === 0) {
+      if (containerId === 'blogGrid') removeAdSlots();
       const msg = lang === 'ar'
         ? '<div class="blog-empty"><p>لا توجد مقالات حتى الآن. تابعنا قريباً!</p></div>'
         : '<div class="blog-empty"><p>No articles yet. Stay tuned!</p></div>';
@@ -452,6 +529,11 @@ class BlogManager {
     }
 
     container.innerHTML = articles.map(a => this.renderCard(a, lang)).join('');
+
+    // Blog list ad: only when real articles are on screen.
+    if (containerId === 'blogGrid') {
+      injectAdSlot(document.getElementById('blogAdSlot'));
+    }
   }
 
   // ── Filter articles client-side ────────────────────────
@@ -479,7 +561,7 @@ class BlogManager {
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          this.articles = parsed;
+          this.articles = dedupeArticles(parsed);
           this.renderGrid(this.articles, 'blogGrid', lang);
         }
       }
@@ -495,6 +577,10 @@ class BlogManager {
     const articles = await this.fetchArticles();
     if (articles && articles.length > 0) {
       this.renderGrid(articles, 'blogGrid', lang);
+    } else if (!this.articles || this.articles.length === 0) {
+      // Nothing to show: render the empty state (which also hides ads)
+      // instead of leaving the loading skeleton on screen.
+      this.renderGrid([], 'blogGrid', lang);
     }
 
     // Update blog listing meta
@@ -534,7 +620,7 @@ class BlogManager {
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          this.articles = parsed;
+          this.articles = dedupeArticles(parsed);
           this.renderGrid(this.articles.slice(0, 3), 'homepageBlogGrid', lang);
         }
       }
@@ -562,7 +648,13 @@ class BlogManager {
   // ── Init single article page ───────────────────────────
   async initArticlePage() {
     // Detect slug from URL: /blog/slug or ?slug=slug
-    const slug = this._getSlugFromUrl();
+    let slug = this._getSlugFromUrl();
+
+    // Resolve old/renamed slugs to the current canonical slug.
+    if (slug && SLUG_ALIASES[slug]) {
+      slug = SLUG_ALIASES[slug];
+      try { window.history.replaceState(null, '', `/blog/${slug}`); } catch (e) {}
+    }
 
     if (!slug) {
       window.location.href = '/blog';
@@ -736,6 +828,14 @@ class BlogManager {
       enhanceCodeBlocks(contentEl, lang);
     }
 
+    // Ads only when the loaded article has real content on screen.
+    const contentTextLength = (contentEl?.textContent || '').trim().length;
+    if (contentTextLength >= MIN_CONTENT_CHARS) {
+      document.querySelectorAll('[data-ad-placeholder]').forEach(injectAdSlot);
+    } else {
+      removeAdSlots();
+    }
+
     // Author box lang update
     this._updateAuthorBox(lang);
 
@@ -807,19 +907,23 @@ class BlogManager {
 
   // ── Render related articles ────────────────────────────
   _renderRelated(current, allArticles, lang) {
-    const related = allArticles
-      .filter(a => a.id !== current.id && a.category === current.category)
-      .slice(0, 3);
+    // Exclude the current article and never repeat an article:
+    // the fallback must not re-add ones already picked as related.
+    const seen = new Set([current.slug]);
+    const pick = list => list.filter(a => {
+      if (a.id === current.id || seen.has(a.slug)) return false;
+      seen.add(a.slug);
+      return true;
+    });
 
-    const fallback = related.length < 2
-      ? allArticles.filter(a => a.id !== current.id).slice(0, 3 - related.length)
-      : [];
-
-    const toShow = [...related, ...fallback].slice(0, 3);
+    const related  = pick(allArticles.filter(a => a.category === current.category));
+    const fallback = related.length < 3 ? pick(allArticles) : [];
+    const toShow   = [...related, ...fallback].slice(0, 3);
 
     const section = document.getElementById('relatedArticles');
     const grid    = document.getElementById('relatedGrid');
-    if (!section || !grid || toShow.length === 0) return;
+    if (!section || !grid) return;
+    if (toShow.length === 0) { section.style.display = 'none'; return; }
 
     grid.innerHTML = toShow.map(a => this.renderCard(a, lang)).join('');
     section.style.display = '';
@@ -909,6 +1013,15 @@ class BlogManager {
     if (headerEl) headerEl.innerHTML = '';
     const tocEl = document.getElementById('articleTOC');
     if (tocEl) tocEl.style.display = 'none';
+
+    // No ads and no article-only blocks on a not-found screen.
+    removeAdSlots();
+    const authorCard = document.querySelector('.article-author-card');
+    if (authorCard) authorCard.style.display = 'none';
+    const related = document.getElementById('relatedArticles');
+    if (related) related.style.display = 'none';
+    const navLinks = document.getElementById('articleNavLinks');
+    if (navLinks) navLinks.style.display = 'none';
   }
 
   // ── Filter button setup ────────────────────────────────
