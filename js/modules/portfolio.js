@@ -3,6 +3,81 @@
  * Fetches dynamic projects from Firestore and renders responsive cards & details modal
  */
 
+
+// ── Known apps enrichment ──────────────────────────────────
+// Full-paragraph descriptions for Saleh's published apps, merged
+// over Firestore data at render time. Apps missing from Firestore
+// are appended so the portfolio always shows the full list.
+// Store links below are taken verbatim from each app's own GitHub
+// repository README (salehbagomri/quickchat, mahrah_blood_bank_app,
+// tamm_app). Apps without a Play link in their repo keep none here;
+// Firestore links, when present, take precedence.
+const KNOWN_PROJECTS = [
+  {
+    match: ['كويك شات', 'QuickChat'],
+    category: 'android',
+    title: { ar: 'كويك شات', en: 'QuickChat' },
+    description: {
+      ar: 'تطبيق خصوصية يفتح محادثة واتساب مع أي رقم دون حفظه في جهات الاتصال، مع قوالب رسائل جاهزة وسجل للأرقام المستخدمة. مفيد لمن يتواصل مع عملاء أو مندوبين مرة واحدة ولا يريد تكديس دفتر العناوين بأرقام مؤقتة.',
+      en: 'A privacy-first app that opens a WhatsApp chat with any number without saving it to contacts, with message templates and a history of used numbers. Useful for one-time conversations with clients or couriers without cluttering the address book.',
+    },
+    tags: ['Android', 'Kotlin', 'Privacy'],
+    links: { playstore: 'https://play.google.com/store/apps/details?id=com.bagomri.quickchat' },
+  },
+  {
+    match: ['بنك دم اليمن', 'Yemen Blood Bank'],
+    category: 'flutter',
+    title: { ar: 'بنك دم اليمن', en: 'Yemen Blood Bank' },
+    description: {
+      ar: 'تطبيق مجتمعي يربط متبرعي الدم بمن يحتاجهم في محافظات اليمن، بحيث يجد المريض أو أهله متبرعاً قريباً بفصيلة الدم المطلوبة بسرعة بدل النشر العشوائي في مجموعات التواصل. يعمل ببنية خفيفة منخفضة التكلفة لضمان استمراره دون خوادم مدفوعة.',
+      en: 'A community app connecting blood donors with people who need them across Yemen governorates, so a patient or family can quickly find a nearby donor with the right blood type instead of posting randomly in social groups. Built on a lightweight, low-cost backend so it keeps running without paid servers.',
+    },
+    tags: ['Flutter', 'Supabase', 'Community'],
+  },
+  {
+    match: ['تمّ', 'Tamm'],
+    category: 'flutter',
+    title: { ar: 'تمّ', en: 'Tamm' },
+    description: {
+      ar: 'تطبيق خدمات منزلية يجمع متجراً إلكترونياً وطلبات صيانة وتركيب لأجهزة التكييف وأنظمة الطاقة الشمسية في اليمن، من تصفح المنتجات إلى طلب الخدمة ومتابعتها. بني مع شريكين في قطاع التكييف والطاقة الشمسية.',
+      en: 'A home-services app combining an online store with maintenance and installation requests for air conditioning and solar systems in Yemen, from browsing products to requesting and tracking a service. Built with two partners in the AC and solar sector.',
+    },
+    tags: ['Flutter', 'Supabase', 'Riverpod'],
+    links: { playstore: 'https://play.google.com/store/apps/details?id=com.bagomri.tamm' },
+  },
+  {
+    match: ['بنك دم المهرة', 'Mahra Blood Bank'],
+    category: 'flutter',
+    title: { ar: 'بنك دم المهرة', en: 'Mahra Blood Bank' },
+    description: {
+      ar: 'نسخة مخصصة لمحافظة المهرة من تطبيق بنك الدم، تربط متبرعي الدم في مديريات المحافظة بالمستشفيات والمرضى المحتاجين، مع بحث حسب فصيلة الدم والمديرية. الهدف تقصير زمن الوصول إلى متبرع في منطقة واسعة ومتباعدة المدن.',
+      en: 'A Mahra-governorate edition of the blood bank app, connecting donors across the governorate districts with hospitals and patients in need, searchable by blood type and district. The goal is shortening the time to reach a donor in a wide, spread-out region.',
+    },
+    tags: ['Flutter', 'Supabase', 'Community'],
+    links: { playstore: 'https://play.google.com/store/apps/details?id=com.bagomri.mahrahbloodbank' },
+  },
+  {
+    match: ['حلقة الفجر', 'FajrLoop'],
+    category: 'android',
+    title: { ar: 'حلقة الفجر', en: 'FajrLoop' },
+    description: {
+      ar: 'تطبيق مساءلة اجتماعية للاستيقاظ لصلاة الفجر: يربط الأصدقاء في حلقة منبهات متسلسلة، فلا يكتمل استيقاظ الحلقة حتى يؤكد كل عضو أنه استيقظ. يعتمد على إشعارات Firebase لتنبيه الأعضاء ومتابعة حالة كل واحد منهم.',
+      en: 'A social accountability app for waking up for Fajr prayer: friends join a linked alarm chain, and the circle is only complete when every member confirms they are awake. It uses Firebase notifications to alert members and track each one status.',
+    },
+    tags: ['Android', 'Firebase', 'FCM'],
+  },
+  {
+    match: ['فواتير', 'Fawatir'],
+    category: 'flutter',
+    title: { ar: 'فواتير', en: 'Fawatir' },
+    description: {
+      ar: 'تطبيق فوترة بنيته لإدارة عملاء Starlink الذين أشرف على حساباتهم: إصدار فواتير PDF، متابعة الاشتراكات الشهرية ومواعيد الدفع، وتنظيم بيانات العملاء من الجهات والشركات في حضرموت. يعمل محلياً بقاعدة بيانات Drift دون الحاجة إلى خادم.',
+      en: 'An invoicing app I built to manage the Starlink clients whose accounts I supervise: issuing PDF invoices, tracking monthly subscriptions and payment dates, and organizing organization and company clients in Hadhramaut. It works locally with a Drift database, no server needed.',
+    },
+    tags: ['Flutter', 'Drift', 'Riverpod'],
+  },
+];
+
 class PortfolioManager {
   constructor() {
     this.projects = [];
@@ -253,11 +328,42 @@ class PortfolioManager {
       </div>`;
   }
 
+
+  // ── Merge known apps over Firestore data ───────────────────
+  mergeKnownProjects() {
+    if (this._knownMerged) return;
+    this._knownMerged = true;
+    const titleOf = p => [p.title?.ar, p.title?.en, p.titleAr, p.titleEn].filter(Boolean).join(' ');
+    KNOWN_PROJECTS.forEach((known, i) => {
+      const existing = this.projects.find(p => known.match.some(m => titleOf(p).includes(m)));
+      if (existing) {
+        existing.description = known.description;
+        existing.fullDescription = known.description;
+        if (!existing.tags || existing.tags.length === 0) existing.tags = known.tags;
+        existing.links = existing.links || {};
+        if (!existing.links.playstore && known.links?.playstore) existing.links.playstore = known.links.playstore;
+      } else {
+        this.projects.push({
+          id: 'known-' + i,
+          title: known.title,
+          description: known.description,
+          fullDescription: known.description,
+          category: known.category,
+          tags: known.tags,
+          links: known.links || {},
+          order: 50 + i,
+        });
+      }
+    });
+    this.projects.sort((a, b) => (a.order ?? 10) - (b.order ?? 10));
+  }
+
   // ── Render grid ───────────────────────────────────────────
   renderGrid() {
     const grid = document.getElementById('portfolioGrid');
     if (!grid) return;
 
+    this.mergeKnownProjects();
     const isAr = this.isArabic();
     const filtered = this.projects.filter(p => this.matchFilter(p, this.currentFilter));
 
