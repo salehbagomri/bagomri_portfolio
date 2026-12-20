@@ -8,7 +8,10 @@
 // Full-paragraph descriptions for Saleh's published apps, merged
 // over Firestore data at render time. Apps missing from Firestore
 // are appended so the portfolio always shows the full list.
-// No store links are added here; links come from Firestore only.
+// Store links below are taken verbatim from each app's own GitHub
+// repository README (salehbagomri/quickchat, mahrah_blood_bank_app,
+// tamm_app). Apps without a Play link in their repo keep none here;
+// Firestore links, when present, take precedence.
 const KNOWN_PROJECTS = [
   {
     match: ['كويك شات', 'QuickChat'],
@@ -19,6 +22,7 @@ const KNOWN_PROJECTS = [
       en: 'A privacy-first app that opens a WhatsApp chat with any number without saving it to contacts, with message templates and a history of used numbers. Useful for one-time conversations with clients or couriers without cluttering the address book.',
     },
     tags: ['Android', 'Kotlin', 'Privacy'],
+    links: { playstore: 'https://play.google.com/store/apps/details?id=com.bagomri.quickchat' },
   },
   {
     match: ['بنك دم اليمن', 'Yemen Blood Bank'],
@@ -39,6 +43,7 @@ const KNOWN_PROJECTS = [
       en: 'A home-services app combining an online store with maintenance and installation requests for air conditioning and solar systems in Yemen, from browsing products to requesting and tracking a service. Built with two partners in the AC and solar sector.',
     },
     tags: ['Flutter', 'Supabase', 'Riverpod'],
+    links: { playstore: 'https://play.google.com/store/apps/details?id=com.bagomri.tamm' },
   },
   {
     match: ['بنك دم المهرة', 'Mahra Blood Bank'],
@@ -49,6 +54,7 @@ const KNOWN_PROJECTS = [
       en: 'A Mahra-governorate edition of the blood bank app, connecting donors across the governorate districts with hospitals and patients in need, searchable by blood type and district. The goal is shortening the time to reach a donor in a wide, spread-out region.',
     },
     tags: ['Flutter', 'Supabase', 'Community'],
+    links: { playstore: 'https://play.google.com/store/apps/details?id=com.bagomri.mahrahbloodbank' },
   },
   {
     match: ['حلقة الفجر', 'FajrLoop'],
@@ -334,6 +340,8 @@ class PortfolioManager {
         existing.description = known.description;
         existing.fullDescription = known.description;
         if (!existing.tags || existing.tags.length === 0) existing.tags = known.tags;
+        existing.links = existing.links || {};
+        if (!existing.links.playstore && known.links?.playstore) existing.links.playstore = known.links.playstore;
       } else {
         this.projects.push({
           id: 'known-' + i,
@@ -342,7 +350,7 @@ class PortfolioManager {
           fullDescription: known.description,
           category: known.category,
           tags: known.tags,
-          links: {},
+          links: known.links || {},
           order: 50 + i,
         });
       }
