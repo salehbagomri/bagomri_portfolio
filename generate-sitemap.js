@@ -25,6 +25,8 @@ const OUTPUT_FILE = path.join(__dirname, 'sitemap.xml');
 const STATIC_PAGES = [
   { loc: '/',        priority: '1.0', changefreq: 'weekly'  },
   { loc: '/blog',    priority: '0.9', changefreq: 'daily'   },
+  { loc: '/about',   priority: '0.8', changefreq: 'monthly' },
+  { loc: '/contact', priority: '0.8', changefreq: 'monthly' },
   { loc: '/privacy', priority: '0.3', changefreq: 'yearly'  },
   { loc: '/terms',   priority: '0.3', changefreq: 'yearly'  },
 ];
