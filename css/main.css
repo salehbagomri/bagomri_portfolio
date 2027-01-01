@@ -40,7 +40,6 @@
   --transition-md: 0.35s ease;
 
   --font-body: 'Google Sans', 'Noto Sans Arabic', system-ui, sans-serif;
-  --font-heading: 'Rakkas', 'Google Sans', serif;
 
   --nav-height: 64px;
   --container:  1200px;
@@ -100,8 +99,8 @@ a:focus:not(:focus-visible) {
 
 /* ==================== 3. TYPOGRAPHY ==================== */
 h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-heading);
-  font-weight: 400;
+  font-family: var(--font-body);
+  font-weight: 700;
   line-height: 1.25;
   color: var(--text);
 }
@@ -1843,10 +1842,3 @@ a.info-value:hover { color: var(--brand); }
 .fw-600 { font-weight: 600; }
 .fw-700 { font-weight: 700; }
 
-
-/* English headings keep Google Sans; Rakkas is for Arabic display headings. */
-[dir="ltr"] h1, [dir="ltr"] h2, [dir="ltr"] h3,
-[dir="ltr"] h4, [dir="ltr"] h5, [dir="ltr"] h6 {
-  font-family: var(--font-body);
-  font-weight: 700;
-}
