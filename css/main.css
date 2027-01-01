@@ -39,6 +39,9 @@
   --transition: 0.2s ease;
   --transition-md: 0.35s ease;
 
+  --font-body: 'Google Sans', 'Noto Sans Arabic', system-ui, sans-serif;
+  --font-heading: 'Rakkas', 'Google Sans', serif;
+
   --nav-height: 64px;
   --container:  1200px;
   --section-py: 96px;
@@ -59,7 +62,7 @@ html {
 }
 
 body {
-  font-family: 'Noto Sans Arabic', 'Inter', system-ui, sans-serif;
+  font-family: var(--font-body);
   background-color: var(--bg);
   color: var(--text);
   line-height: 1.7;
@@ -68,9 +71,8 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 
-[dir="ltr"] body,
-[dir="ltr"] * {
-  font-family: 'Inter', 'Noto Sans Arabic', system-ui, sans-serif;
+[dir="ltr"] body {
+  font-family: var(--font-body);
 }
 
 img { display: block; max-width: 100%; }
@@ -98,7 +100,8 @@ a:focus:not(:focus-visible) {
 
 /* ==================== 3. TYPOGRAPHY ==================== */
 h1, h2, h3, h4, h5, h6 {
-  font-weight: 700;
+  font-family: var(--font-heading);
+  font-weight: 400;
   line-height: 1.25;
   color: var(--text);
 }
@@ -1839,3 +1842,11 @@ a.info-value:hover { color: var(--brand); }
 .text-muted { color: var(--text-muted); }
 .fw-600 { font-weight: 600; }
 .fw-700 { font-weight: 700; }
+
+
+/* English headings keep Google Sans; Rakkas is for Arabic display headings. */
+[dir="ltr"] h1, [dir="ltr"] h2, [dir="ltr"] h3,
+[dir="ltr"] h4, [dir="ltr"] h5, [dir="ltr"] h6 {
+  font-family: var(--font-body);
+  font-weight: 700;
+}
